@@ -91,7 +91,7 @@ node tests/run.mjs 共有 色     # 名前に含まれる語で絞り込み
 
 ## バージョン
 - 画面の一番下に薄く `v2.0.1` のように表示する
-- 直すたびに `js/app.js` の `APP_VERSION` を上げ（「1.21」の 2 段）、`version.json` の先頭に変更を書き足し、`index.html` の `?v=` もそろえる。画面の下の版を押すと `version.json` の一覧が開く
+- 直すたびに `js/app.js` の `APP_VERSION` を上げ（「2.6」の 2 段）、`version.json` の先頭に変更を書き足し、`index.html` の `?v=` もそろえる。画面の下の版を押すと `version.json` の一覧が開く
 
 ## ファイル
 - `index.html`: 画面の骨組み（HTML）。明るさの設定を描画前に当てる小さなスクリプトだけ head に置く
