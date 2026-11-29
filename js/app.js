@@ -1,7 +1,7 @@
 'use strict';
 
 // ===== 定数 =====
-const APP_VERSION = '1.21';   // 画面の下に薄く出す。直すたびに上げる（version.json と index.html の ?v= もそろえる）
+const APP_VERSION = '2.6';   // 画面の下に薄く出す。直すたびに上げる（version.json と index.html の ?v= もそろえる）
 const SAVE_KEY = 'luckyroulette_save';
 const SAVE_VERSION = 1;
 const MAX_ITEMS = 60;
