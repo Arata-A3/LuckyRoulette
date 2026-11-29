@@ -1,7 +1,7 @@
 'use strict';
 
 // ===== 定数 =====
-const APP_VERSION = '2.2.1';   // 画面の下に薄く出す。機能を変えたら上げる（index.html の ?v= もそろえる）
+const APP_VERSION = '1.21';   // 画面の下に薄く出す。直すたびに上げる（version.json と index.html の ?v= もそろえる）
 const SAVE_KEY = 'luckyroulette_save';
 const SAVE_VERSION = 1;
 const MAX_ITEMS = 60;
@@ -1699,6 +1699,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document
 
 // ===== 起動 =====
 $('appVersion').textContent = 'v' + APP_VERSION;
+VersionHistory.attach($('appVersion'), 'version.json');
 buildSettings();
 buildTemplates();
 loadState();

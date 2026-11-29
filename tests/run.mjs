@@ -104,7 +104,7 @@ const test = (name, fn) => tests.push({ name, fn });
 test('起動: エラーなく開き、バージョンが出る', async () => {
     await open();
     await run(`
-        ok(/^v\\d+\\.\\d+\\.\\d+$/.test($('appVersion').textContent), 'バージョン表示: ' + $('appVersion').textContent);
+        ok(/^v\\d+\\.\\d+$/.test($('appVersion').textContent), 'バージョン表示: ' + $('appVersion').textContent);
         eq($('appVersion').textContent, 'v' + APP_VERSION, 'バージョン');
         eq(curList().items.length, 6, '初期の項目数');
     `);
@@ -278,7 +278,7 @@ test('index.html の ?v= がアプリの版とそろっている', async () => {
     await open();
     await run(`
         const vs = [...document.querySelectorAll('link[rel=stylesheet][href^="css/"], script[src^="js/"]')].map(e => new URL(e.href || e.src).searchParams.get('v'));
-        eq(vs, [APP_VERSION, APP_VERSION], 'CSS と JS の ?v=');
+        eq(vs, vs.map(() => APP_VERSION), 'CSS と JS の ?v=');
     `);
 });
 
