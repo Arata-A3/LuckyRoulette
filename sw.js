@@ -4,16 +4,17 @@
 const CACHE = 'luckyroulette-v7';
 const FONT_CACHE = 'luckyroulette-fonts-v1';   // フォントを入れ替えたら番号を上げる
 const FONT_CSS = 'lib/fonts/zen-maru-gothic.css';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', FONT_CSS];
+const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/version-history.js', 'version.json', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', FONT_CSS];
 
 self.addEventListener('install', (e) => {
     e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
+// 同じドメイン（arata-a3.github.io）のほかのアプリや PPP と保存場所を共有しているので、自分の名前で始まる古い保存だけを消す
 self.addEventListener('activate', (e) => {
     e.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FONT_CACHE).map((k) => caches.delete(k))))
+            .then((keys) => Promise.all(keys.filter((k) => k.startsWith('luckyroulette-') && k !== CACHE && k !== FONT_CACHE).map((k) => caches.delete(k))))
             .then(() => self.clients.claim())
     );
 });
