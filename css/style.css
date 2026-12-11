@@ -362,7 +362,12 @@ dialog.color-dialog { width: min(94vw, 400px); padding: 16px; }
 .theme .dots { display: flex; gap: 3px; margin-top: 6px; }
 .theme .dots i { width: 14px; height: 14px; border-radius: 50%; display: block; }
 .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+.switch input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.switch:has(.switch-text) { align-items: flex-start; }
+.switch:has(.switch-text) input { margin-top: 1px; }
+.switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.switch-text b { font-weight: 700; }
+.switch-text small { font-size: .8rem; color: var(--muted); line-height: 1.6; }
 
 .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .hgroup { font-size: .75rem; font-weight: 700; color: var(--muted); margin: 10px 4px 0; letter-spacing: .03em; }
