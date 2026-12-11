@@ -28,7 +28,7 @@ try { const a = JSON.parse(localStorage.getItem('luckyroulette_save') || '{}').a
 <meta property="og:image:height" content="512">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="css/style.css?v=2.6">
+<link rel="stylesheet" href="css/style.css?v=2.7">
 </head>
 <body>
 <div id="app">
@@ -125,6 +125,10 @@ try { const a = JSON.parse(localStorage.getItem('luckyroulette_save') || '{}').a
                 <div class="field">
                     <span class="label">回転の速さ</span>
                     <div class="seg-btns" id="speeds"></div>
+                </div>
+                <div class="field">
+                    <span class="label">マスの並び</span>
+                    <label class="switch"><input type="checkbox" id="mixMode"> 項目を小さいマスに分けて、盤面に散らす（止まる場所を読まれにくくする。出る確率は同じ）</label>
                 </div>
                 <div class="field">
                     <span class="label">出た項目を除外</span>
@@ -237,7 +241,7 @@ try { const a = JSON.parse(localStorage.getItem('luckyroulette_save') || '{}').a
         </div>
     </form>
 </dialog>
-<script src="js/version-history.js?v=2.6"></script>
-<script src="js/app.js?v=2.6"></script>
+<script src="js/version-history.js?v=2.7"></script>
+<script src="js/app.js?v=2.7"></script>
 </body>
 </html>

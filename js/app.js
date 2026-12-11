@@ -1,7 +1,7 @@
 'use strict';
 
 // ===== 定数 =====
-const APP_VERSION = '2.6';   // 画面の下に薄く出す。直すたびに上げる（version.json と index.html の ?v= もそろえる）
+const APP_VERSION = '2.7';   // 画面の下に薄く出す。直すたびに上げる（version.json と index.html の ?v= もそろえる）
 const SAVE_KEY = 'luckyroulette_save';
 const SAVE_VERSION = 1;
 const MAX_ITEMS = 60;
@@ -16,6 +16,7 @@ const GLOW_MS = 3000;          // 当たりのマスが色を変え続ける時�
 const MAX_UNDO = 20;           // 削除を元に戻せる数（リストごと）
 const APPEARANCES = { auto: '端末に合わせる', light: 'ライト', dark: 'ダーク' };
 const MAX_RECENT_COLORS = 8;   // 「最近使った色」に残す数
+const MIX_PIECES = { min: 12, max: 36, perItem: 3 }; // 散らすときのマスの数のめやす（項目数 × perItem を min〜max に収める）
 const SEED_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 紛らわしい文字（I, O, 0, 1）を除く
 
 const THEMES = {
@@ -58,6 +59,7 @@ function makeDefaultState() {
         snapshots: {},   // 検証用: 抽選したときの候補（名前と出やすさ）。履歴から key で参照する
         recentColors: [], // 最近使った色（新しい順）
         appearance: 'auto', // 画面の明るさ: auto（端末に合わせる）/ light / dark
+        mix: true,        // 項目をいくつかのマスに分けて盤面に散らす
     };
 }
 
@@ -93,6 +95,7 @@ function parseSaved(raw) {
         theme: THEMES[p.theme] ? p.theme : 'vivid',
         speed: SPEEDS[p.speed] ? p.speed : 'normal',
         appearance: APPEARANCES[p.appearance] ? p.appearance : 'auto',
+        mix: p.mix !== false,
         currentListId: lists.some(l => l.id === p.currentListId) ? p.currentListId : lists[0].id,
         lists,
         // 通算の番号がない古いデータは、各リストの回数の合計から始める
@@ -158,6 +161,7 @@ function sanitizeList(l) {
             win: !!h.win,
             ...(Number.isFinite(h.g) && h.g >= 1 ? { g: Math.floor(h.g) } : {}),
             ...(typeof h.snap === 'string' ? { snap: h.snap } : {}),
+            ...(h.mix ? { mix: 1 } : {}),
             ...(h.kind === 'pick' && Array.isArray(h.picks) ? { kind: 'pick', picks: h.picks.filter(x => typeof x === 'string').map(x => x.slice(0, 40)) } : {}),
             ...(h.kind === 'team' && Array.isArray(h.teams) ? { kind: 'team', teams: h.teams.filter(Array.isArray).map(t => t.filter(x => typeof x === 'string').map(x => x.slice(0, 40))) } : {}),
         }));
@@ -254,9 +258,9 @@ function mulberry32(a) {
     };
 }
 // シード値と候補から結果を決める。同じシード値・同じ候補なら必ず同じ結果になる
-function pickFromSeed(seed, cands) {
+function pickFromSeed(seed, cands, mix = false) {
     const rng = mulberry32(hashStr(seed));
-    const segs = layout(cands);
+    const segs = layout(cands, mix);
     let r = rng() * 360, index = segs.length - 1;
     for (let i = 0; i < segs.length; i++) { if (r < segs[i].end) { index = i; break; } }
     const seg = segs[index];
@@ -265,15 +269,51 @@ function pickFromSeed(seed, cands) {
     return { index, seg, target, turns };
 }
 // 候補の並び（角度）: 重みに合わせて 0〜360° を割り当てる。0° が真上、時計回り
-function layout(cands) {
+// mix のときは、各項目をいくつかのマスに分けて散らす（1 つの項目が占める角度の合計は同じなので、出る確率は変わらない）
+function layout(cands, mix = false) {
     const total = cands.reduce((s, i) => s + i.weight, 0);
+    const pieces = mix && cands.length > 1 ? mixPieces(cands, total) : cands.map(item => ({ item, w: item.weight }));
     let a = 0;
-    return cands.map(item => {
-        const span = 360 * item.weight / total;
+    return pieces.map(({ item, w }) => {
+        const span = 360 * w / total;
         const seg = { item, start: a, end: a + span };
         a += span;
         return seg;
     });
+}
+// 散らした並び: 出やすさに合わせてマスの数を決め、同じ項目のマスが隣り合わないように並べる。
+// 並びは候補（名前と出やすさ）だけで決まるので、項目を変えない限り毎回同じ並びになる（検証でも同じ並びを作り直せる）
+function mixPieces(cands, total) {
+    const P = Math.min(MIX_PIECES.max, Math.max(MIX_PIECES.min, cands.length * MIX_PIECES.perItem));
+    const k = cands.map(c => Math.max(1, Math.round(P * c.weight / total)));
+    // 1 つの項目のマスがほかの項目のマスの合計より多いと、どう並べても隣り合うので減らす
+    const sumAll = k.reduce((a, b) => a + b, 0);
+    k.forEach((v, i) => { k[i] = Math.min(v, Math.max(1, sumAll - v)); });
+    const sum = k.reduce((a, b) => a + b, 0);
+    const rng = mulberry32(hashStr('mix|' + JSON.stringify(cands.map(c => [c.name, c.weight]))));
+    let best = null, bestBad = Infinity;
+    for (let t = 0; t < 40 && bestBad > 0; t++) {
+        const left = k.slice(), seq = [];
+        for (let s = 0; s < sum; s++) {
+            const prev = seq.length ? seq[seq.length - 1] : -1;
+            const remain = sum - s;
+            let pool = k.map((_, i) => i).filter(i => left[i] > 0 && i !== prev);
+            if (!pool.length) pool = k.map((_, i) => i).filter(i => left[i] > 0);
+            // 残りの半分以上を占める項目は今置かないと、あとで隣り合わせになる
+            const urgent = pool.find(i => left[i] * 2 >= remain);
+            let pick = urgent;
+            if (pick === undefined) {   // 残りの数に比例して選ぶ
+                let r = rng() * pool.reduce((a, i) => a + left[i], 0);
+                pick = pool[pool.length - 1];
+                for (const i of pool) { r -= left[i]; if (r < 0) { pick = i; break; } }
+            }
+            seq.push(pick); left[pick]--;
+        }
+        let bad = 0;
+        for (let s = 0; s < sum; s++) if (seq[s] === seq[(s + 1) % sum]) bad++;
+        if (bad < bestBad) { best = seq; bestBad = bad; }
+    }
+    return best.map(i => ({ item: cands[i], w: cands[i].weight / k[i] }));
 }
 
 // ===== 描画 =====
@@ -303,7 +343,7 @@ function ensureWheelFont(list) {
 function drawWheel(now = performance.now()) {
     const list = curList();
     ensureWheelFont(list);
-    const segs = layout(wheelItems(list));
+    const segs = layout(wheelItems(list), spin ? spin.mix : state.mix);
     const W = canvas.width, R = W / 2;
     ctx.clearRect(0, 0, W, W);
     ctx.save();
@@ -318,9 +358,9 @@ function drawWheel(now = performance.now()) {
 
     // 結果の表示中に並びが変わったら、針が結果のマスを指すように合わせ直す
     if (!spin && highlight) {
-        const hs = segs.find(sg => sg.item.id === highlight);
+        const hs = segs.filter(sg => sg.item.id === highlight);
         const pAt = (((-rotation) % 360) + 360) % 360;
-        if (hs && !(pAt >= hs.start && pAt < hs.end)) rotation = -(hs.start + hs.end) / 2;
+        if (hs.length && !hs.some(sg => pAt >= sg.start && pAt < sg.end)) rotation = -(hs[0].start + hs[0].end) / 2;
     }
     const glowing = now - glowStart < GLOW_MS;
     const toRad = (deg) => (deg - 90 + rotation) * Math.PI / 180;
@@ -431,7 +471,8 @@ function doSpin() {
     if (!cands.length) return;
 
     const seed = makeSeed();
-    const { seg, target, turns } = pickFromSeed(seed, cands);
+    const mix = state.mix;
+    const { seg, target, turns } = pickFromSeed(seed, cands, mix);
 
     // 針（真上）が target を指す角度: rotation ≡ -target (mod 360)
     const from = ((rotation % 360) + 360) % 360;
@@ -445,7 +486,7 @@ function doSpin() {
     const snap = cands.map(i => [i.name, i.weight]);
     const snapKey = hashStr(JSON.stringify(snap)).toString(36) + '-' + snap.length;
     state.snapshots[snapKey] = snap;
-    const entry = { n: list.spinCount, g: state.totalSpins, time: Date.now(), seed, itemId: seg.item.id, name: seg.item.name, win: seg.item.win, snap: snapKey };
+    const entry = { n: list.spinCount, g: state.totalSpins, time: Date.now(), seed, itemId: seg.item.id, name: seg.item.name, win: seg.item.win, snap: snapKey, ...(mix ? { mix: 1 } : {}) };
     list.history.unshift(entry);
     if (list.history.length > MAX_HISTORY) list.history.length = MAX_HISTORY;
     if (list.excludeMode && !list.excluded.includes(seg.item.id)) list.excluded.push(seg.item.id);
@@ -459,7 +500,7 @@ function doSpin() {
     $('result').textContent = '';
     $('seedLine').textContent = seedLine(entry);
     // 除外モードでも回転中は今の並びのままにする
-    spin = { start: performance.now(), from, to, entry, ms: SPEEDS[state.speed].ms, segs: layout(cands), lastIdx: -1, kick: -Infinity };
+    spin = { start: performance.now(), from, to, entry, ms: SPEEDS[state.speed].ms, segs: layout(cands, mix), mix, lastIdx: -1, kick: -Infinity };
     spinCands = cands;
     renderAll();
     startLoop();
@@ -747,7 +788,7 @@ function verifyEntry(h) {
         return ok ? { ok: true, text: `シード値 ${h.seed} から計算し直しても同じ結果になりました。`, list }
             : { ok: false, text: `計算し直すと「${again}」になり、記録と一致しません。`, list };
     }
-    const { seg } = pickFromSeed(h.seed, cands);
+    const { seg } = pickFromSeed(h.seed, cands, !!h.mix);
     const total = cands.reduce((a, c) => a + c.weight, 0);
     const list = cands.map(c => `${c.name}（${(100 * c.weight / total).toFixed(1)}%）`).join('、');
     return seg.item.name === h.name
@@ -882,6 +923,8 @@ function renderSettings() {
         b.setAttribute('aria-pressed', state.speed === b.dataset.key ? 'true' : 'false');
         b.disabled = isSpinning();
     });
+    $('mixMode').checked = state.mix;
+    $('mixMode').disabled = isSpinning();
     $('excludeMode').checked = curList().excludeMode;
     $('excludeMode').disabled = isSpinning();
     ['backupSave', 'backupLoad'].forEach(id => { $(id).disabled = isSpinning(); });
@@ -931,7 +974,7 @@ function showLastOf(list) {
         const it = list.items.find(i => i.id === last.itemId);
         showResult(last, false);
         if (it) {
-            const seg = layout(wheelItems(list)).find(s => s.item.id === it.id);
+            const seg = layout(wheelItems(list), state.mix).find(s => s.item.id === it.id);
             if (seg) rotation = -(seg.start + seg.end) / 2;
         }
     }
@@ -1402,6 +1445,10 @@ $('excludeMode').addEventListener('change', (e) => {
     l.excludeMode = e.target.checked;
     if (!l.excludeMode) l.excluded = [];
     clearResult();
+    saveState(); renderAll();
+});
+$('mixMode').addEventListener('change', (e) => {
+    state.mix = e.target.checked;
     saveState(); renderAll();
 });
 $('resetColors').addEventListener('click', () => {

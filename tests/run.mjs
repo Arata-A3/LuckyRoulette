@@ -296,6 +296,44 @@ test('回す: 履歴・結果カード・検証', async () => {
     `);
 });
 
+test('マスの並び: 散らすと同じ項目が隣り合わず、確率と検証は変わらない', async () => {
+    await open();
+    await run(`
+        eq(state.mix, true, '最初は散らす');
+        const list = curList();
+        list.items[0].weight = 10; list.items[1].weight = 3;
+        const cands = candidates(list), total = cands.reduce((a, c) => a + c.weight, 0);
+        const segs = layout(cands, true);
+        ok(segs.length > cands.length, 'マスが分かれる (' + segs.length + ')');
+        for (let i = 0; i < segs.length; i++) ok(segs[i].item !== segs[(i + 1) % segs.length].item, '隣り合わない: ' + i);
+        cands.forEach(c => {
+            const deg = segs.filter(s => s.item === c).reduce((a, s) => a + s.end - s.start, 0);
+            ok(Math.abs(deg - 360 * c.weight / total) < 1e-6, '角度の合計が同じ: ' + c.name);
+        });
+        ok(Math.abs(segs[segs.length - 1].end - 360) < 1e-6, '一周ちょうど');
+        eq(layout(cands, true).map(s => s.item.id), segs.map(s => s.item.id), '同じ候補なら同じ並び');
+        // 1 つだけ極端に出やすくても、なるべく隣り合わない
+        list.items[0].weight = 100;
+        const s2 = layout(candidates(list), true);
+        for (let i = 0; i < s2.length; i++) ok(s2[i].item !== s2[(i + 1) % s2.length].item, '極端でも隣り合わない: ' + i);
+        // 2 項目でも動く
+        eq(layout([{ name: 'a', weight: 1 }, { name: 'b', weight: 1 }], true).length > 2, true, '2 項目');
+        eq(layout([{ name: 'a', weight: 1 }], true).length, 1, '1 項目は分けない');
+        for (let k = 0; k < 5; k++) { spinNow(); const h = list.history[0]; eq(h.mix, 1, '記録に残る'); eq(verifyEntry(h).ok, true, '検証が一致'); }
+        // 指している所が結果のマス
+        const p = (((-rotation) % 360) + 360) % 360;
+        const at = layout(wheelItems(list), true).find(s => p >= s.start && p < s.end);
+        eq(at.item.id, list.history[0].itemId, '針が結果のマスを指す');
+        // 切ると 1 項目 1 マス。古い記録の検証はそのまま
+        selectTab('settings'); $('mixMode').click();
+        eq(state.mix, false, '切れる');
+        eq(layout(candidates(list), state.mix).length, candidates(list).length, '1 項目 1 マス');
+        spinNow(); eq(list.history[0].mix, undefined, '散らさない記録'); eq(verifyEntry(list.history[0]).ok, true, '散らさない検証');
+        eq(verifyEntry(list.history[1]).ok, true, '散らしたときの記録も検証できる');
+        saveState(); eq(parseSaved(localStorage.getItem(SAVE_KEY)).mix, false, '保存される');
+    `);
+});
+
 test('まとめて抽選: いくつか選ぶ・チーム分け・同じシードなら同じ結果', async () => {
     await open();
     await run(`
