@@ -28,7 +28,7 @@ try { const a = JSON.parse(localStorage.getItem('luckyroulette_save') || '{}').a
 <meta property="og:image:height" content="512">
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="css/style.css?v=2.7">
+<link rel="stylesheet" href="css/style.css?v=2.8">
 </head>
 <body>
 <div id="app">
@@ -127,12 +127,10 @@ try { const a = JSON.parse(localStorage.getItem('luckyroulette_save') || '{}').a
                     <div class="seg-btns" id="speeds"></div>
                 </div>
                 <div class="field">
-                    <span class="label">マスの並び</span>
-                    <label class="switch"><input type="checkbox" id="mixMode"> 項目を小さいマスに分けて、盤面に散らす（止まる場所を読まれにくくする。出る確率は同じ）</label>
+                    <label class="switch"><input type="checkbox" id="mixMode"><span class="switch-text"><b>マスを散らす</b><small>項目を小さいマスに分けて、盤面に散らします。回っている途中で止まる場所を読まれにくくなります。出る確率は変わりません。</small></span></label>
                 </div>
                 <div class="field">
-                    <span class="label">出た項目を除外</span>
-                    <label class="switch"><input type="checkbox" id="excludeMode"> 一度出た項目を次の回から外す（このリストだけ）</label>
+                    <label class="switch"><input type="checkbox" id="excludeMode"><span class="switch-text"><b>出た項目を除外</b><small>一度出た項目を、次の回から外します。このリストだけに効きます。</small></span></label>
                 </div>
                 <div class="field">
                     <span class="label">バックアップ</span>
@@ -241,7 +239,7 @@ try { const a = JSON.parse(localStorage.getItem('luckyroulette_save') || '{}').a
         </div>
     </form>
 </dialog>
-<script src="js/version-history.js?v=2.7"></script>
-<script src="js/app.js?v=2.7"></script>
+<script src="js/version-history.js?v=2.8"></script>
+<script src="js/app.js?v=2.8"></script>
 </body>
 </html>
