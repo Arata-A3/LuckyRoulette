@@ -476,7 +476,7 @@ test('サービスワーカー: フォントを全部保存し、オフライン
         await send('Page.reload', {});
         await loaded; await sleep(500);
         await run(`
-            eq(document.title, 'LuckyRoulette', 'オフラインで開ける');
+            eq(document.title, 'ルーレット', 'オフラインで開ける');
             ok(typeof doSpin === 'function', 'アプリの JS が読み込まれる');
             await document.fonts.load('700 20px "Zen Maru Gothic"', '鬱薔薇麒麟');
             ok(document.fonts.check('700 20px "Zen Maru Gothic"', '鬱薔薇麒麟'), '表示したことのない漢字も丸ゴシックで出る');

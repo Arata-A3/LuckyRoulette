@@ -1,6 +1,6 @@
 {
-  "name": "LuckyRoulette",
-  "short_name": "LuckyRoulette",
+  "name": "ルーレット",
+  "short_name": "ルーレット",
   "description": "自分で設定した項目の中からルーレットで1つを選ぶアプリ",
   "lang": "ja",
   "id": "./",
